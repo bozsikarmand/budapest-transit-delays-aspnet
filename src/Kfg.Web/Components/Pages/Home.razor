@@ -1,0 +1,124 @@
+@page "/"
+@inject ReportQueries Q
+@inject Kfg.Core.Time.BudapestClock Clock
+
+<PageTitle>@L.T("Késésfigyelő – Áttekintő")</PageTitle>
+
+<div class="kfg-hero">
+    <h1>@L.T("Késésfigyelő")</h1>
+    <p>@L.T("A rendszer percenként gyűjti a budapesti közösségi közlekedés valós idejű adatait (BKK GTFS-RT), és azt mutatja meg, hogy melyik vonalon, mikor romlik el a menetrend – és mennyi plusz várakozást jelent ez az utasnak. Adatforrás: BKK Zrt., CC BY 4.0.")</p>
+    <p class="kfg-hero-meta">@L.T("Az adatok :ido-kor frissültek.", new { ido = Clock.LocalNow.ToString("HH:mm", CultureInfo.InvariantCulture) }) <a href="/">@L.T("Frissítés")</a></p>
+</div>
+
+<div class="kfg-region">
+    <h2>@L.T("Mai számok")</h2>
+    <div class="kfg-region-body">
+        <ul class="kfg-cards" role="list">
+            @foreach (var kpi in kpis)
+            {
+                var prefix = kpi.Cim + " · ";
+                var dup = kpi.Felirat.StartsWith(prefix, StringComparison.Ordinal);
+                <li class="kfg-card">
+                    <h3 class="kfg-card-title">@kpi.Cim</h3>
+                    @if (kpi.Uptime?.RunStart is { } runStart)
+                    {
+                        <p class="kfg-card-value">
+                            <span id="kfg-uptime" aria-hidden="true" data-run-start="@runStart.ToString("yyyy-MM-dd'T'HH:mm:ssK", CultureInfo.InvariantCulture)">@kpi.Ertek</span>
+                            <span class="sr-only">@L.T("megszakítás nélkül :ido óta", new { ido = Kfg.Core.Time.BudapestClock.ToLocal(runStart).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) })</span>
+                        </p>
+                    }
+                    else
+                    {
+                        <p class="kfg-card-value">@kpi.Ertek</p>
+                    }
+                    <p class="kfg-card-subtitle">@if (dup) { <span aria-hidden="true">@prefix</span>@kpi.Felirat[prefix.Length..] } else { @kpi.Felirat }</p>
+                </li>
+            }
+        </ul>
+    </div>
+</div>
+
+<KfgTable Title="@L.T("Szokatlanul rossz teljesítmény (utolsó órák)")"
+          Headers="@([L.T("Vonal"), L.T("Óra"), L.T("Órai >5 perc (%)"), L.T("Napi átlag (%)")])"
+          Rows="@alerts.Select(a => (IReadOnlyList<object?>)[a["vonal"], a["ora"], a["orai_pct"], a["napi_atlag_pct"]])"
+          NumericCols="@([1, 2, 3])" Export="alerts"
+          Caption="@L.T("A rendszer óránként összeveti minden vonal pontosságát a saját napi átlagával - ha egy órában szokatlanul sokat késnek a járatok (+20 pontnál nagyobb eltérés), itt jelenik meg a jelzés. Üres lista = minden vonal a megszokottan megy. Push-értesítés a fejléc harang ikonjával kapcsolható.")" />
+
+<div class="kfg-region">
+    <h2>@L.T("Reggeli összefoglaló")</h2>
+    <div class="kfg-region-body">
+        @if (digest is not null)
+        {
+            <strong>@L.T("Tegnap összefoglalva")</strong>
+            <p style="margin:8px 0 0">@L.T("Tegnap (:nap): átlagos medián késés :atlag perc. Legpontosabb: :legjobb (:legjobbPerc perc), legrosszabb: :legrosszabb (:legrosszabbPerc perc). Hiányzó járatok: :hianyzo, riasztások: :riasztas.", new Dictionary<string, object?>
+            {
+                ["nap"] = digest["nap"],
+                ["atlag"] = Fmt.Comma1(digest["atlag_median_perc"]),
+                ["legjobb"] = digest["legjobb_vonal"] ?? "–",
+                ["legjobbPerc"] = Fmt.Comma1(digest["legjobb_perc"]),
+                ["legrosszabb"] = digest["legrosszabb_vonal"] ?? "–",
+                ["legrosszabbPerc"] = Fmt.Comma1(digest["legrosszabb_perc"]),
+                ["hianyzo"] = digest["hianyzo_jaratok"] ?? "–",
+                ["riasztas"] = digest["riasztasok"] ?? "–",
+            })</p>
+        }
+        else
+        {
+            <p class="kfg-muted" style="margin:0">@L.T("Még nincs napi összefoglaló – az első a gyűjtés első teljes napja után, reggel 06:45-kor készül.")</p>
+        }
+    </div>
+    <p class="kfg-caption">@L.T("A rendszer minden reggel automatikusan elkészíti és kiküldi (push-ban is) az előző nap elemzését - a napi sorok a kfg_daily_digest táblában visszakereshetők.")</p>
+</div>
+
+<div class="kfg-region">
+    <h2>@L.T("Mai hálózati pontszám (átlag a választott vonalakon)")</h2>
+    <div class="kfg-region-body" style="text-align:center">
+        @if (networkScore is not null)
+        {
+            <div class="kfg-badge @ReportQueries.ScoreClass(networkScore)" style="font-size:34px; padding:14px 30px;"><span class="sr-only">@L.T("Mai hálózati pontszám:") </span>@Fmt.Value(networkScore) / 100</div>
+        }
+        else
+        {
+            <p class="kfg-muted">@L.T("Még nincs mai pontszám – az órás aggregáció után jelenik meg.")</p>
+        }
+    </div>
+    <p class="kfg-caption">@L.T("Ez a mérő a mai nap átlagos megbízhatósági pontszáma a választott vonalakon - 100 = minden járat pontosan ment, minél lejjebb áll a mutató, annál többet kellett az utasoknak várakozniuk.")</p>
+</div>
+
+<KfgChart Id="trend-chart" Type="line" Title="@L.T("Hálózati pontszám alakulása (naponként)")"
+          Labels="@trend.Select(r => r["nap"]).ToList()"
+          Datasets="@([new ChartSet(L.T("Pontszám"), trend.Select(r => r["pontszam"]).ToList())])"
+          YMin="0" YMax="100"
+          Caption="@L.T("Ez a görbe a hálózat átlagos napi pontszámát mutatja napok szerint - így látható, hogy a közlekedés általános pontossága javul-e vagy romlik az idő előrehaladtával.")" />
+
+<KfgChart Id="pontszam-chart" Type="bar" Title="@L.T("Megbízhatósági pontszám vonalanként (ma)")"
+          Labels="@routeScores.Select(r => r["vonal"]).ToList()"
+          Datasets="@([new ChartSet(L.T("Pontszám"), routeScores.Select(r => r["pontszam"]).ToList())])"
+          YMin="0" YMax="100" />
+
+<KfgTable Title="@L.T("Vonalankénti összesítés (ma)")"
+          Headers="@([L.T("Vonal"), L.T("Megfigyelések (db)"), L.T("Járat-megfigyelések"), L.T("Átlagos medián késés (perc)"), L.T("Átlagos P90 késés (perc)"), L.T(">5 perc késés (%)")])"
+          Rows="@routes.Select(r => (IReadOnlyList<object?>)[r["vonal"], r["megfigyelesek"], r["jarat_megfigyelesek"], r["atlag_median_perc"], r["atlag_p90_perc"], r["pct_gt5"]])"
+          NumericCols="@([1, 2, 3, 4, 5])" Export="routes"
+          Caption="@L.T("A táblázat ugyanazokat a vonalakat sorolja ki számszerűen - minden szám mögött ennyi megfigyelés áll, így látható, mennyire megbízható az adat.")" />
+
+@code {
+    private List<Kpi> kpis = [];
+    private List<Row> alerts = [];
+    private Row? digest;
+    private double? networkScore;
+    private List<Row> trend = [];
+    private List<Row> routeScores = [];
+    private List<Row> routes = [];
+
+    protected override void OnInitialized()
+    {
+        kpis = Q.HomeKpis();
+        alerts = Q.HomeAlerts();
+        digest = Q.LatestDigest();
+        networkScore = Q.NetworkScoreToday();
+        trend = Q.NetworkScoreTrend();
+        routeScores = Q.RouteScoresToday();
+        routes = Q.RouteSummaryToday();
+    }
+}

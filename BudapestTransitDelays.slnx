@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Kfg.Core/Kfg.Core.csproj" />
+    <Project Path="src/Kfg.Web/Kfg.Web.csproj" />
+    <Project Path="src/Kfg.Worker/Kfg.Worker.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Kfg.Tests/Kfg.Tests.csproj" />
+  </Folder>
+</Solution>

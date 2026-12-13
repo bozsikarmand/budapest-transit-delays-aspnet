@@ -1,0 +1,47 @@
+@using Microsoft.AspNetCore.Antiforgery
+@inject IAntiforgery Antiforgery
+<!DOCTYPE html>
+<html lang="@L.Locale">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="@csrf">
+    <meta name="theme-color" content="#0f766e">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/png" sizes="32x32" href="/icons/app-icon-32.png">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="stylesheet" href="@Assets["css/app.css"]">
+    <HeadOutlet />
+</head>
+@if (autorefresh)
+{
+    <body data-autorefresh>
+        <Routes />
+    </body>
+}
+else
+{
+    <body>
+        <Routes />
+    </body>
+}
+</html>
+
+@code {
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    private string? csrf;
+    private bool autorefresh;
+
+    protected override void OnInitialized()
+    {
+        if (HttpContext is not null)
+        {
+            csrf = Antiforgery.GetAndStoreTokens(HttpContext).RequestToken;
+            autorefresh = HttpContext.Request.Path == "/";
+        }
+    }
+}

@@ -1,0 +1,513 @@
+/* ==========================================================================
+   Késésfigyelő - Tailwind v4 (a korábbi kfg.css Iris/Vita-port színvilágával,
+   változókon át; a [data-theme] váltás továbbra is működik, a HTML-óriások
+   kfg-* osztályai @apply-ös komponensekként élnek tovább)
+   ========================================================================== */
+
+@import "tailwindcss" source(none);
+@source "../Components";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+    --kfg-brand: #0f766e;
+    /* szovegszin a markahoz: 4.5:1 feletti kontraszt mindket temaban (WCAG 1.4.3) */
+    --kfg-brand-ink: #0f766e;
+    --kfg-accent: #f2c230;
+    --kfg-bg: #f4f5f7;
+    --kfg-surface: #ffffff;
+    --kfg-text: #1f2937;
+    --kfg-muted: #4b5563;
+    --kfg-border: #e5e7eb;
+    --kfg-ok: #15803d;
+    --kfg-warn: #b45309;
+    --kfg-bad: #dc2626;
+    --kfg-chart-grid: rgba(0, 0, 0, .08);
+    --kfg-shadow: 0 1px 3px rgba(0, 0, 0, .08);
+}
+
+[data-theme="dark"] {
+    --kfg-bg: #111827;
+    --kfg-surface: #1f2937;
+    --kfg-text: #f3f4f6;
+    --kfg-muted: #9ca3af;
+    --kfg-border: #374151;
+    --kfg-brand-ink: #5eead4;
+    --kfg-ok: #4ade80;
+    --kfg-warn: #fbbf24;
+    --kfg-bad: #f87171;
+    --kfg-chart-grid: rgba(255, 255, 255, .08);
+    --kfg-shadow: 0 1px 3px rgba(0, 0, 0, .4);
+}
+
+@theme inline {
+    --color-brand: var(--kfg-brand);
+    --color-brand-ink: var(--kfg-brand-ink);
+    --color-accent: var(--kfg-accent);
+    --color-canvas: var(--kfg-bg);
+    --color-surface: var(--kfg-surface);
+    --color-ink: var(--kfg-text);
+    --color-muted: var(--kfg-muted);
+    --color-line: var(--kfg-border);
+    --color-ok: var(--kfg-ok);
+    --color-warn: var(--kfg-warn);
+    --color-bad: var(--kfg-bad);
+    --shadow-card: var(--kfg-shadow);
+    --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --font-display: "Space Grotesk", "Inter", "Segoe UI", system-ui, sans-serif;
+}
+
+body {
+    @apply bg-canvas text-ink font-sans;
+}
+
+/* ==========================================================================
+   Komponensek (a Blade-ek kfg-* osztályai)
+   ========================================================================== */
+
+@layer components {
+
+    /* ----- Váz: oldalsó nav + fő sáv ----- */
+    .kfg-layout {
+        @apply flex min-h-screen;
+    }
+    .kfg-nav {
+        @apply w-[230px] shrink-0 sticky top-0 h-screen overflow-y-auto
+               bg-surface border-r border-line pb-6;
+    }
+    .kfg-nav-brand {
+        @apply flex items-center gap-2.5 px-4 py-4 text-lg font-bold text-brand-ink
+               no-underline border-b border-line;
+        font-family: var(--font-display);
+        letter-spacing: -0.01em;
+    }
+    .kfg-nav ul {
+        @apply list-none m-0 py-2;
+    }
+    .kfg-nav a.kfg-nav-link {
+        @apply flex items-center gap-2.5 px-4 py-2.5 text-ink no-underline text-[14.5px];
+    }
+    .kfg-nav a.kfg-nav-link:hover {
+        background: color-mix(in srgb, var(--kfg-brand) 10%, transparent);
+    }
+    .kfg-nav a.kfg-nav-link.active {
+        background: color-mix(in srgb, var(--kfg-accent) 16%, transparent);
+        border-left: 3px solid var(--kfg-accent);
+        padding-left: 13px;
+        @apply text-brand-ink font-semibold;
+    }
+    .kfg-nav .icon {
+        @apply w-5 text-center;
+    }
+    .kfg-nav-footer {
+        @apply px-4 pt-3 mt-3 border-t border-line;
+    }
+    .kfg-nav-footer a, .kfg-nav-footer button {
+        @apply flex items-center gap-2.5 w-full py-2 text-muted bg-transparent border-0
+               cursor-pointer text-sm text-left no-underline;
+    }
+    .kfg-nav-footer a:hover, .kfg-nav-footer button:hover {
+        @apply text-brand-ink;
+    }
+
+    /* ----- Mobil fejlecsav (a fiokos menu kapcsolojaval; csak 800px alatt latszik) ----- */
+    .kfg-mobile-bar {
+        display: none;
+    }
+    @media (max-width: 800px) {
+        .kfg-mobile-bar {
+            @apply flex items-center gap-3 sticky top-0 z-[1050] bg-surface border-b border-line px-3.5 py-2.5;
+        }
+        .kfg-mobile-bar button {
+            @apply bg-transparent border border-line rounded-lg text-xl leading-none px-2.5 py-1.5 cursor-pointer text-ink;
+        }
+        .kfg-mobile-bar .kfg-nav-brand {
+            @apply border-b-0 p-0 text-base;
+        }
+    }
+
+    .kfg-main {
+        @apply flex-1 min-w-0 p-6;
+        max-width: 1280px;
+    }
+    @media (min-width: 1440px) {
+        .kfg-main { max-width: 1400px; }
+    }
+    @media (min-width: 1920px) {
+        .kfg-main { max-width: 1760px; padding: 28px 36px; }
+    }
+    @media (min-width: 2560px) {
+        .kfg-main { max-width: 2240px; }
+    }
+    @media (max-width: 800px) {
+        .kfg-layout {
+            @apply flex-col;
+        }
+        /* A nav off-canvas fiokkent csuszik be, a mobil savrol nyithato */
+        .kfg-nav {
+            position: fixed;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: min(280px, 85vw);
+            height: 100vh;
+            transform: translateX(-105%);
+            transition: transform .25s ease;
+            z-index: 1100;
+        }
+        .kfg-nav.open {
+            transform: translateX(0);
+            box-shadow: 0 0 44px rgba(0, 0, 0, .4);
+        }
+        .kfg-nav-backdrop.show {
+            @apply block fixed inset-0;
+            background: rgba(0, 0, 0, .45);
+            z-index: 1090;
+        }
+        .kfg-main {
+            @apply p-4;
+        }
+    }
+
+    /* ----- Hero ----- */
+    .kfg-hero {
+        background: #0b5a54;
+        @apply text-white rounded-xl px-7 py-6 mb-5;
+    }
+    .kfg-hero h1 {
+        @apply m-0 mb-2 text-[27px] font-bold tracking-tight;
+        font-family: var(--font-display);
+    }
+    .kfg-hero p {
+        @apply m-0 opacity-90;
+        max-width: 75ch;
+    }
+    .kfg-hero .kfg-hero-meta {
+        @apply mt-2 text-[13px];
+    }
+    .kfg-hero .kfg-hero-meta a {
+        @apply text-white underline font-semibold;
+    }
+
+    /* ----- Régiók (kártyák) ----- */
+    .kfg-region {
+        @apply bg-surface border border-line rounded-[10px] mb-5 overflow-hidden;
+    }
+    .kfg-region > h2 {
+        @apply m-0 px-[18px] py-3.5 text-[16.5px] border-b border-line;
+    }
+    .kfg-region .kfg-region-body {
+        @apply px-[18px] py-4;
+    }
+    .kfg-caption {
+        @apply m-0 px-[18px] py-3 border-t border-line text-muted text-[13.5px];
+    }
+    .kfg-caption-header {
+        @apply m-0 mb-3 text-muted text-[13.5px];
+    }
+
+    /* ----- KPI kártyák ----- */
+    .kfg-cards {
+        @apply grid gap-3 list-none p-0 m-0;
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    }
+    .kfg-card {
+        @apply bg-surface border border-line rounded-lg p-4;
+    }
+    .kfg-card .kfg-card-value {
+        font-family: var(--font-display);
+        font-variant-numeric: tabular-nums;
+        letter-spacing: -0.01em;
+    }
+    .kfg-card .kfg-card-title {
+        @apply text-[13px] text-muted mb-1.5 mt-0 font-normal;
+    }
+    .kfg-card .kfg-card-value {
+        @apply text-[21px] font-bold text-brand-ink m-0;
+    }
+    .kfg-card .kfg-card-subtitle {
+        @apply text-[12.5px] text-muted mt-1.5 mb-0;
+    }
+
+    /* ----- Táblázatok ----- */
+    .kfg-table-wrap {
+        @apply overflow-x-auto;
+    }
+    table.kfg-table {
+        @apply w-full border-collapse text-sm;
+    }
+    .kfg-table th, .kfg-table td {
+        @apply px-3 py-2 text-left border-b border-line whitespace-nowrap;
+    }
+    .kfg-table thead th {
+        background: color-mix(in srgb, var(--kfg-brand) 8%, transparent);
+        @apply font-semibold sticky top-0;
+    }
+    /* sorfejlec (th scope=row): szemantikus, de cellanak latszik */
+    .kfg-table tbody th {
+        @apply font-normal;
+    }
+    .kfg-table tr:hover td, .kfg-table tbody tr:hover th {
+        background: color-mix(in srgb, var(--kfg-brand) 5%, transparent);
+    }
+    .kfg-table td.num {
+        @apply text-right tabular-nums;
+    }
+    .kfg-export {
+        @apply inline-block mt-2.5 text-[13px] text-brand-ink no-underline;
+    }
+    .kfg-export:hover {
+        @apply underline;
+    }
+
+    /* ----- Pontszám-színek (naptár és badge-ek) ----- */
+    .kfg-jol {
+        @apply bg-[#dcfce7] text-[#166534];
+    }
+    .kfg-kozepes {
+        @apply bg-[#fef9c3] text-[#854d0e];
+    }
+    .kfg-rossz {
+        @apply bg-[#fee2e2] text-[#991b1b];
+    }
+    [data-theme="dark"] .kfg-jol {
+        @apply bg-[#14532d] text-[#bbf7d0];
+    }
+    [data-theme="dark"] .kfg-kozepes {
+        @apply bg-[#713f12] text-[#fde68a];
+    }
+    [data-theme="dark"] .kfg-rossz {
+        @apply bg-[#7f1d1d] text-[#fecaca];
+    }
+    .kfg-badge {
+        @apply inline-block px-2.5 py-0.5 rounded-full text-[12.5px] font-semibold;
+    }
+
+    /* ----- Naptár-mátrix ----- */
+    .kfg-cal-matrix td, .kfg-cal-matrix th {
+        @apply border border-line text-center px-2 py-1.5;
+    }
+    .kfg-cal-matrix td {
+        @apply text-[13px];
+    }
+    .kfg-hetvege {
+        @apply italic opacity-85;
+    }
+    .kfg-halozat th, .kfg-halozat td {
+        @apply border-t-2 border-line font-semibold;
+    }
+
+    /* ----- Szűrők ----- */
+    .kfg-filter {
+        @apply flex gap-3 items-center flex-wrap mb-4;
+    }
+    .kfg-filter select {
+        @apply px-3 py-2 border border-line rounded-lg bg-surface text-ink text-[14.5px];
+    }
+    .kfg-filter label {
+        @apply font-semibold text-sm;
+    }
+    .kfg-filter button {
+        @apply bg-brand text-white border-0 rounded-lg px-4 py-2 cursor-pointer font-semibold text-[14.5px];
+    }
+
+    /* ----- AI-asszisztens (FAB + párbeszéd) ----- */
+    .kfg-ai-fab {
+        @apply fixed right-6 bottom-[84px] z-[1200] w-[58px] h-[58px] rounded-full
+               border-0 bg-brand text-white text-[26px] cursor-pointer leading-none;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, .35);
+    }
+    .kfg-ai-fab:hover {
+        @apply scale-[1.06];
+    }
+    .kfg-ai-dialog {
+        @apply fixed right-6 bottom-[154px] z-[1200] bg-surface border border-line
+               rounded-xl flex-col overflow-hidden;
+        width: min(420px, calc(100vw - 32px));
+        height: min(560px, calc(100vh - 200px));
+        box-shadow: 0 12px 40px rgba(0, 0, 0, .3);
+        display: none;
+    }
+    .kfg-ai-dialog.open:not([hidden]) {
+        @apply flex;
+    }
+    .kfg-ai-title {
+        @apply m-0 text-base font-semibold text-white;
+    }
+    .kfg-ai-header {
+        @apply bg-brand text-white px-4 py-3 font-semibold flex justify-between items-center;
+    }
+    .kfg-ai-header button {
+        @apply bg-transparent border-0 text-white text-lg cursor-pointer;
+    }
+    .kfg-ai-messages {
+        @apply flex-1 overflow-y-auto p-3.5 flex flex-col gap-2.5;
+    }
+    .kfg-ai-msg {
+        @apply max-w-[85%] px-3.5 py-2 rounded-xl text-sm whitespace-pre-wrap;
+    }
+    .kfg-ai-msg.user {
+        @apply self-end bg-brand text-white;
+    }
+    .kfg-ai-msg.bot {
+        @apply self-start;
+        background: color-mix(in srgb, var(--kfg-brand) 10%, transparent);
+    }
+    .kfg-ai-quick {
+        @apply mx-3.5 mt-1 text-[13px] text-brand-ink bg-transparent border border-brand
+               rounded-full px-3 py-1.5 cursor-pointer self-start;
+    }
+    .kfg-ai-form {
+        @apply flex gap-2 p-3 border-t border-line;
+    }
+    .kfg-ai-form input {
+        @apply flex-1 px-3 py-2 border border-line rounded-lg bg-canvas text-ink;
+    }
+    .kfg-ai-form button {
+        @apply bg-brand text-white border-0 rounded-lg px-4 py-2 cursor-pointer font-semibold;
+    }
+
+    /* ----- Vonalszam-jelveny (BKK-s vonaljelzes a tablazatokban) ----- */
+    .kfg-line-badge {
+        @apply inline-flex items-center justify-center min-w-[34px] px-1.5 py-0.5 rounded-md
+               bg-brand text-white text-[13px] font-bold tabular-nums tracking-tight;
+        font-family: var(--font-display);
+    }
+
+    /* ----- Egyéb ----- */
+    .kfg-muted {
+        @apply text-muted;
+    }
+    .kfg-small {
+        @apply text-[13px];
+    }
+    .kfg-grid-2 {
+        @apply grid gap-5;
+        grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    }
+    canvas.kfg-chart {
+        max-height: 320px;
+    }
+    #kfg-push-toggle.kfg-push-on {
+        @apply text-brand-ink font-semibold;
+    }
+}
+
+/* ==========================================================================
+   Leaflet / térkép sajátosságok (utility-kel nem kifejezhető)
+   ========================================================================== */
+.leaflet-container {
+    font: inherit;
+    background: var(--kfg-surface);
+}
+
+/* sötétben a csempék halványulnak (APEX-port viselkedés) */
+[data-theme="dark"] .leaflet-tile-pane {
+    filter: brightness(.82) saturate(.85);
+}
+
+.leaflet-control-attribution {
+    background: color-mix(in srgb, var(--kfg-surface) 85%, transparent) !important;
+    color: var(--kfg-muted);
+    font-size: 11px;
+}
+
+#kfg-map {
+    height: 640px;
+    border-radius: 0 0 10px 10px;
+}
+
+/* Ultraszéles monitorokon a térkép is magasodjon */
+@media (min-width: 1920px) {
+    #kfg-map {
+        height: 74vh;
+    }
+}
+
+.kfg-vehicle-marker {
+    background: none;
+    border: none;
+}
+
+.kfg-vehicle-glyph {
+    display: block;
+    font-size: 17px;
+    line-height: 24px;
+    text-align: center;
+    filter: drop-shadow(0 0 2px rgba(0, 0, 0, .65));
+}
+
+/* ==========================================================================
+   Akadalymentesseg (WCAG 2.2 AA)
+   ========================================================================== */
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* 2.4.1: ugrolink, csak fokuszban latszik */
+.kfg-skip-link {
+    position: absolute;
+    left: 8px;
+    top: -100px;
+    z-index: 2000;
+    padding: 10px 16px;
+    border-radius: 8px;
+    background: var(--kfg-surface);
+    color: var(--kfg-text);
+    font-weight: 600;
+    box-shadow: var(--kfg-shadow);
+}
+.kfg-skip-link:focus {
+    top: 8px;
+}
+
+/* 2.4.7 / 2.4.11: jol lathato fokuszjelzes minden temaban */
+:focus-visible {
+    outline: 3px solid var(--kfg-accent);
+    outline-offset: 2px;
+}
+#kfg-main:focus {
+    outline: none;
+}
+
+/* 2.3.3: mozgascsokkentes */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+.kfg-chart-figure {
+    margin: 0;
+}
+.kfg-chart-data {
+    margin-top: 8px;
+    font-size: 13px;
+}
+.kfg-chart-toggle {
+    margin-top: 10px;
+    padding: 4px 0;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    color: var(--kfg-brand-ink);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+}
+.kfg-chart-toggle[aria-expanded="true"] .kfg-chart-toggle-icon {
+    display: inline-block;
+    transform: rotate(90deg);
+}

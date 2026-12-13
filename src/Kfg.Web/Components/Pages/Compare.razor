@@ -1,0 +1,86 @@
+@page "/compare"
+@inject ReportQueries Q
+
+<PageTitle>@L.T("Késésfigyelő – Vonalak összehasonlítása")</PageTitle>
+
+<h1 style="margin-top:0">@L.T("Vonalak összehasonlítása")</h1>
+
+<form class="kfg-filter" method="get" action="/compare">
+    <label for="a">@L.T("A vonal")</label>
+    <select id="a" name="a">
+        @foreach (var (shortName, rid) in lov)
+        {
+            <option value="@rid" selected="@(rid == routeA)">@shortName</option>
+        }
+    </select>
+    <label for="b">@L.T("B vonal")</label>
+    <select id="b" name="b">
+        @foreach (var (shortName, rid) in lov)
+        {
+            <option value="@rid" selected="@(rid == routeB)">@shortName</option>
+        }
+    </select>
+    @* 3.2.2: choosing alone does not load a new page *@
+    <button type="submit">@L.T("Összehasonlítás")</button>
+</form>
+
+<KfgChart Id="ora-chart" Type="line" Legend="true" Title="@L.T("Indulási késés óránként ma (perc, medián - A vs B)")"
+          Labels="@chartLabels"
+          Datasets="@([new ChartSet(nameA, chartA), new ChartSet(nameB, chartB)])"
+          YMin="0" />
+
+<KfgTable Title="@L.T("Mai napi mutatók A vs B")"
+          Headers="@([L.T("Mutató"), nameA, nameB])"
+          Rows="@metrics"
+          NumericCols="@([1, 2])"
+          Caption="@L.T("A táblázat a mai nap összesített mutatóit veti össze a két választott vonalon - üres cella = ahhoz a vonalhoz ma még nincs elég adat (pl. nem közlekedik).")" />
+
+<KfgTable Title="@L.T("Mai követési szabálytalanság (többletvárakozás + max CV)")"
+          Headers="@([L.T("Vonal"), L.T("Többletvárakozás (perc/utas)"), L.T("Max CV (torlódás)"), L.T("Események (db)")])"
+          Rows="@headway.Select(h => (IReadOnlyList<object?>)[h["vonal"], h["tobbletvarakozas_perc"], h["max_cv"], h["esemenyek"]])"
+          NumericCols="@([1, 2, 3])"
+          Caption="@L.T("A CV minél magasabb, annál jobban összetorlódnak a járművek (a „plusz várakozás\" az utasra eső többletperc). A sűrű vonalakon (pl. 4-6) ez a szám sokkal fontosabb, mint a menetrendi késés.")" />
+
+@code {
+    [SupplyParameterFromQuery(Name = "a")]
+    public string? A { get; set; }
+
+    [SupplyParameterFromQuery(Name = "b")]
+    public string? B { get; set; }
+
+    private List<(string Short, string RouteId)> lov = [];
+    private string? routeA;
+    private string? routeB;
+    private List<object?> chartLabels = [];
+    private List<object?> chartA = [];
+    private List<object?> chartB = [];
+    private List<IReadOnlyList<object?>> metrics = [];
+    private List<Row> headway = [];
+    private string nameA = "A vonal";
+    private string nameB = "B vonal";
+
+    protected override void OnInitialized()
+    {
+        lov = Q.RouteLov();
+        routeA = !string.IsNullOrEmpty(A) ? A
+            : Q.ChosenRouteId("4-6") is { Length: > 0 } ra ? ra
+            : lov.Count > 0 ? lov[0].RouteId : null;
+        routeB = !string.IsNullOrEmpty(B) ? B
+            : Q.ChosenRouteId("1") is { Length: > 0 } rb ? rb
+            : lov.Count > 1 ? lov[1].RouteId : null;
+
+        (chartLabels, chartA, chartB) = ReportQueries.AlignHours(
+            routeA is null ? [] : Q.RouteHourlyToday(routeA),
+            routeB is null ? [] : Q.RouteHourlyToday(routeB));
+
+        if (routeA is not null && routeB is not null)
+        {
+            metrics = Q.CompareToday(routeA, routeB).Select(r => (IReadOnlyList<object?>)r).ToList();
+            headway = Q.CompareHeadway(routeA, routeB);
+        }
+
+        // the fallback names are not translated (as in the original)
+        nameA = lov.FirstOrDefault(l => l.RouteId == routeA).Short is { Length: > 0 } na ? na : "A vonal";
+        nameB = lov.FirstOrDefault(l => l.RouteId == routeB).Short is { Length: > 0 } nb ? nb : "B vonal";
+    }
+}

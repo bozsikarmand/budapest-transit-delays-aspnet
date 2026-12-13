@@ -1,0 +1,65 @@
+@page "/map"
+@using System.Text.Json
+@inject ReportQueries Q
+
+<PageTitle>@L.T("Késésfigyelő – Hol késnek a járatok?")</PageTitle>
+<HeadContent>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+</HeadContent>
+
+<div class="kfg-region">
+    <h2>@L.T("Hol késnek a járatok? – térkép")</h2>
+    <div class="kfg-region-body">
+        <p class="kfg-caption-header">@((MarkupString)L.T("A térkép két dolgot mutat egyszerre: a <strong>járművek élő helyzetét</strong> az elmúlt 3 percben (pontok) és azt, hogy <strong>melyik megállóban mennyit késnek</strong> ma a járatok (a pirosabb nagyobb késést jelent). Így látható, hogy hol keletkezik a késés."))</p>
+        <div id="kfg-map" aria-label="@L.T("Térkép: megállók átlagos késése és élő járművek")" aria-describedby="kfg-map-alt-note"
+             data-attribution="@L.T("© OpenStreetMap contributors · sötét alaptérkép: Esri")" data-vehicle-label="@L.T("jármű")"></div>
+        <p class="kfg-small kfg-muted" style="margin:10px 0 0">
+            <span aria-hidden="true">🟢</span> @L.T("legfeljebb 2 perc") ·
+            <span aria-hidden="true">🟡</span> @L.T("2–5 perc") ·
+            <span aria-hidden="true">🔴</span> @L.T("több mint 5 perc átlagos késés") ·
+            <span aria-hidden="true">🚌</span> @L.T("élő jármű (elmúlt 3 perc)")
+        </p>
+        <p id="kfg-map-alt-note" class="kfg-small kfg-muted" style="margin:6px 0 0">@L.T("A térkép adatai szövegesen, táblázatban is elérhetők alább.")</p>
+    </div>
+</div>
+
+@* 1.1.1, 1.4.1, 2.1.1: text, keyboard-accessible equivalent of the map *@
+<KfgTable Title="@L.T("Megállók átlagos késése ma, szövegesen")"
+          Headers="@([L.T("Megálló"), L.T("Átlagos késés (perc)"), L.T("Állapot")])"
+          Rows="@stops.OrderByDescending(s => Fmt.Num(s["keses_perc"])).Select(s => (IReadOnlyList<object?>)[s["name"], s["keses_perc"], Status(Fmt.Num(s["keses_perc"]) ?? 0)])"
+          NumericCols="@([1])" />
+
+<KfgTable Title="@L.T("Élő járművek vonalanként (elmúlt 3 perc)")"
+          Headers="@([L.T("Vonal"), L.T("Járművek száma")])"
+          Rows="@vehicles.GroupBy(LineOf).Select(g => (Line: g.Key, Count: g.Count())).OrderByDescending(g => g.Count).Select(g => (IReadOnlyList<object?>)[g.Line, g.Count])"
+          NumericCols="@([1])" />
+
+<SectionContent SectionName="scripts">
+    <script type="application/json" id="kfg-map-stops">@((MarkupString)JsonSerializer.Serialize(stops))</script>
+    <script type="application/json" id="kfg-map-vehicles">@((MarkupString)JsonSerializer.Serialize(vehicles))</script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="/js/kfg-map.js?v=@Version"></script>
+</SectionContent>
+
+@code {
+    [Inject] private IWebHostEnvironment Env { get; set; } = default!;
+
+    private List<Row> stops = [];
+    private List<Row> vehicles = [];
+
+    private string Version => Env.WebRootFileProvider.GetFileInfo("js/kfg-map.js").LastModified.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
+
+    protected override void OnInitialized()
+    {
+        stops = Q.MapStops();
+        vehicles = Q.MapVehicles();
+    }
+
+    private string Status(double perc) => perc <= 2 ? L.T("pontos (≤2 perc)") : (perc <= 5 ? L.T("kisebb késés (2–5 perc)") : L.T("jelentős késés (>5 perc)"));
+
+    private static string LineOf(Row v)
+    {
+        var t = (v["tooltip"] as string ?? "").Trim();
+        return t.Length == 0 ? "?" : t.Split(' ', StringSplitOptions.RemoveEmptyEntries)[0];
+    }
+}

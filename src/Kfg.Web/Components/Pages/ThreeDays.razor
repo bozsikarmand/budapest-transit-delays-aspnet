@@ -1,0 +1,59 @@
+@page "/three-days"
+@inject ReportQueries Q
+
+<PageTitle>@L.T("Késésfigyelő – A teljes gyűjtési időszak")</PageTitle>
+
+<h1 style="margin-top:0">@L.T("A teljes gyűjtési időszak egyben")</h1>
+
+<div class="kfg-region">
+    <div class="kfg-region-body">
+        <p style="margin:0">@((MarkupString)L.T("Ez az oldal <strong>a teljes, megszakítás nélküli gyűjtési időszakot</strong> (minden nap, amióta a rendszer fut) fogja össze. Ugyanazok a mutatók, mint a napi oldalakon – vonalankénti rangsor, hiányzó járatok, napszaki alakulás, követési szabálytalanság és a FUTÁR-becslés pontossága – de az összes nap együtt, a megfigyelésszámokkal együtt."))</p>
+    </div>
+</div>
+
+<KfgTable Title="@L.T("Vonalankénti rangsor – a teljes időszak")"
+          Headers="@([L.T("Vonal"), L.T("Napok (db)"), L.T("Medián késés (perc)"), L.T("P90 késés (perc)"), L.T(">5 perc (%)"), L.T("Pontszám"), L.T("Megfigyelés (db)")])"
+          Rows="@rangsor.Select(r => (IReadOnlyList<object?>)[r["vonal"], r["napok"], r["median_perc"], r["p90_perc"], r["pct_gt5"], r["pontszam"], r["megfigyeles"]])"
+          NumericCols="@([1, 2, 3, 4, 5, 6])" Export="ranking-all-time"
+          Caption="@L.T("A teljes időszak átlaga vonalanként - a „napok\" oszlop mutatja, hány napon át, a megfigyelésszám pedig azt, hogy ez nem pár mérésből áll. Ez a fő rangsor: a legpontosabb és a legkevésbé megbízható vonal a teljes időszak együttesén.")" />
+
+<KfgTable Title="@L.T("Hiányzó járatok napok szerint")"
+          Headers="@([L.T("Nap"), L.T("Vonal"), L.T("Tervezett"), L.T("Látott"), L.T("Hiányzó")])"
+          Rows="@hianyzo.Select(r => (IReadOnlyList<object?>)[r["nap"], r["vonal"], r["tervezett"], r["lathato"], r["hianyzo"]])"
+          NumericCols="@([2, 3, 4])"
+          Caption="@L.T("Nap × vonal mátrix a tervezett, látott és hiányzó járatokról - a teljes időszak. A hiányzó járat = a menetrend szerint közlekednie kellett volna, de egyáltalán nem jelent meg az adatban.")" />
+
+<KfgChart Id="orai-chart" Type="line" Title="@L.T("Pontosság a nap folyamán – átlag a teljes időszakon")"
+          Labels="@orai.Select(r => r["ora"]).ToList()"
+          Datasets="@([new ChartSet(L.T("Medián késés (perc)"), orai.Select(r => r["keses"]).ToList())])"
+          YMin="0"
+          Caption="@L.T("Az óránkénti medián késés átlaga az összes nap és vonal felett - így válaszolja meg az oldal a „hogyan változik a pontosság a nap folyamán\" kérdést a teljes időszakra. (A napi bontást a vonal-oldal „ma vs tegnap\" diagramja mutatja.)")" />
+
+<KfgTable Title="@L.T("Követési szabálytalanság – a teljes időszak")"
+          Headers="@([L.T("Vonal"), L.T("Napok (db)"), L.T("Többletvárakozás (perc/utas)"), L.T("Max CV (torlódás)"), L.T("Események (db)")])"
+          Rows="@headway.Select(r => (IReadOnlyList<object?>)[r["vonal"], r["napok"], r["tobblet_perc"], r["max_cv"], r["esemenyek"]])"
+          NumericCols="@([1, 2, 3, 4])"
+          Caption="@L.T("A sűrű vonalakon a követési szabálytalanság (CV, többletvárakozás) a fontosabb mérőszám - a teljes időszak alapján, a mérési események számával együtt.")" />
+
+<KfgTable Title="@L.T("FUTÁR-becslés pontossága – a teljes időszak (saját kérdés)")"
+          Headers="@([L.T("Vonal"), L.T("Napok (db)"), L.T("Medián hiba (mp)"), L.T("1 percen belül (%)"), L.T("Megfigyelés (db)")])"
+          Rows="@forecast.Select(r => (IReadOnlyList<object?>)[r["vonal"], r["napok"], r["median_hiba_mp"], r["percen_belul_pct"], r["megfigyeles"]])"
+          NumericCols="@([1, 2, 3, 4])"
+          Caption="@L.T("A saját kérdésem, a teljes időszakra: mennyire pontos a FUTÁR becslése a tényleges induláshoz képest. A medián hiba másodpercben, és hogy a becslések hány százaléka volt 1 percen belül - a mérések számával együtt.")" />
+
+@code {
+    private List<Row> rangsor = [];
+    private List<Row> hianyzo = [];
+    private List<Row> orai = [];
+    private List<Row> headway = [];
+    private List<Row> forecast = [];
+
+    protected override void OnInitialized()
+    {
+        rangsor = Q.RankingAllTime();
+        hianyzo = Q.MissingAllTime();
+        orai = Q.HourlyAllTime();
+        headway = Q.HeadwayAllTime();
+        forecast = Q.ForecastAllTime();
+    }
+}

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <EmbeddedResource Include="Resources/en.json" LogicalName="Kfg.Web.Resources.en.json" />
+    <Content Remove="Resources/**;package.json" />
+    <None Remove="node_modules/**;Styles/**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Kfg.Core\Kfg.Core.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+  </PropertyGroup>
+
+</Project>

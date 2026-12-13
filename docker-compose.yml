@@ -1,0 +1,20 @@
+# Local development: PostgreSQL only (the apps run with `dotnet run`).
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: kfg-aspnet-db
+    environment:
+      POSTGRES_DB: kfg
+      POSTGRES_USER: kfg
+      POSTGRES_PASSWORD: kfg
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - kfg-aspnet-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kfg -d kfg"]
+      interval: 5s
+      retries: 10
+
+volumes:
+  kfg-aspnet-pg:

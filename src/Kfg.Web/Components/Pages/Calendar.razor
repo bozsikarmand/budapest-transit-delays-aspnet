@@ -1,0 +1,113 @@
+@page "/calendar"
+@inject ReportQueries Q
+
+<PageTitle>@L.T("Késésfigyelő – Naptár")</PageTitle>
+
+<h1 style="margin-top:0">@L.T("Napi pontszámok naptárban")</h1>
+
+<div class="kfg-region">
+    <h2>@L.T("Vonalankénti napi pontszám")</h2>
+    <div class="kfg-region-body">
+        @if (days.Count == 0)
+        {
+            <p class="kfg-muted" style="margin:0">@L.T("Még nincs napi pontszám – az első napi aggregáció után itt jelenik meg a naptár.")</p>
+        }
+        else
+        {
+            <div class="kfg-table-wrap" tabindex="0" role="region" aria-label="@L.T("Vonalankénti napi pontszám")">
+                <table class="kfg-table kfg-cal-matrix">
+                    <thead>
+                        <tr>
+                            <th scope="col">@L.T("Vonal")</th>
+                            @foreach (var day in days)
+                            {
+                                <th scope="col" class="@(IsWeekend(day) ? "kfg-hetvege" : "")">@Header(day)</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr class="kfg-halozat">
+                            <th scope="row" style="text-align:left"><span aria-hidden="true">🌐</span> @L.T("Hálózati átlag")</th>
+                            @foreach (var day in days)
+                            {
+                                var atlag = networkAvg.GetValueOrDefault(day);
+                                <td class="@(atlag is null ? null : ReportQueries.ScoreClass(Fmt.Num(atlag)))"
+                                    title="@(atlag is null ? null : L.T("Hálózati átlag: :atlag pont", new { atlag }))">
+                                    @Fmt.Value(atlag)
+                                </td>
+                            }
+                        </tr>
+                        @foreach (var (vonal, napok) in matrix)
+                        {
+                            <tr>
+                                <th scope="row" style="text-align:left">@vonal</th>
+                                @foreach (var day in days)
+                                {
+                                    var cell = napok.GetValueOrDefault(day);
+                                    <td class="@(cell?["css_class"] as string)" title="@(cell?["title"] as string)">
+                                        @Fmt.Value(cell?["score"])
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <p class="kfg-small kfg-muted" style="margin:12px 0 0">
+                <span class="kfg-badge kfg-jol">@L.T("≥ 90 pont")</span>
+                <span class="kfg-badge kfg-kozepes">@L.T("70–89 pont")</span>
+                <span class="kfg-badge kfg-rossz">@L.T("< 70 pont")</span>
+                @L.T("· a dőlt fejlécű oszlopok hétvégék · az utolsó 30 nap látszik")
+            </p>
+        }
+    </div>
+    <p class="kfg-caption">@L.T("A mátrix minden napra és vonalra megmutatja a megbízhatósági pontszámot (0–100) - a színek a minősítést jelzik: zöld a megbízható, sárga a közepes, piros a rossz nap. A „Hálózati átlag\" sor a választott vonalak napi középértékét adja, a hétvégi oszlopok külön jelölve vannak, így a hét ritmusa is látszik. (Az APEX-verzió naptár-nézetének kiteljesített megfelelője.)")</p>
+</div>
+
+@code {
+    private List<DateOnly> days = [];
+    private Dictionary<DateOnly, object?> networkAvg = [];
+    private List<(string Vonal, Dictionary<DateOnly, Row> Napok)> matrix = [];
+
+    protected override void OnInitialized()
+    {
+        var scores = Q.CalendarScores();
+        networkAvg = Q.CalendarNetworkAvg().ToDictionary(r => Day(r["nap"]), r => r["atlag"]);
+
+        // route rows x day columns
+        var byRoute = new Dictionary<string, Dictionary<DateOnly, Row>>();
+        foreach (var row in scores)
+        {
+            var vonal = Fmt.Value(row["vonal"]);
+            if (!byRoute.TryGetValue(vonal, out var napok))
+            {
+                byRoute[vonal] = napok = [];
+            }
+
+            napok[Day(row["nap"])] = row;
+        }
+
+        days = scores.Select(r => Day(r["nap"])).Distinct().Order().ToList();
+        // route order as in the route list (leading number, then text); PHP ksort on mixed int/string keys is not a total order
+        matrix = byRoute.OrderBy(kv => LeadingNumber(kv.Key)).ThenBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => (kv.Key, kv.Value)).ToList();
+    }
+
+    private static DateOnly Day(object? v) => v switch
+    {
+        DateOnly d => d,
+        DateTime dt => DateOnly.FromDateTime(dt),
+        _ => DateOnly.Parse(Fmt.Value(v), CultureInfo.InvariantCulture),
+    };
+
+    private static int LeadingNumber(string s)
+    {
+        var digits = new string(s.TakeWhile(char.IsAsciiDigit).ToArray());
+        return digits.Length > 0 && int.TryParse(digits, CultureInfo.InvariantCulture, out var n) ? n : 0;
+    }
+
+    private static bool IsWeekend(DateOnly d) => d.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
+
+    // m-d + localised minimal weekday name (Carbon isoFormat('dd'))
+    private string Header(DateOnly d) =>
+        d.ToString("MM-dd", CultureInfo.InvariantCulture) + " " + L.Culture.DateTimeFormat.GetShortestDayName(d.DayOfWeek);
+}

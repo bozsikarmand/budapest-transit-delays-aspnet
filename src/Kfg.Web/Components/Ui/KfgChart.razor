@@ -1,0 +1,95 @@
+@using System.Text.Json
+@* Chart.js region with a screen-reader summary and a toggleable data table (1.1.1). Initialised by /js/kfg-charts.js. *@
+<div class="kfg-region">
+    <h2>@Title</h2>
+    <div class="kfg-region-body">
+        <figure class="kfg-chart-figure">
+            <canvas class="kfg-chart" id="@Id" height="260" aria-hidden="true" data-kfg-chart="@Config()"></canvas>
+            <figcaption class="sr-only">@L.T("Diagram:") @Title. @Summary()</figcaption>
+        </figure>
+        <button type="button" class="kfg-chart-toggle" aria-expanded="false" aria-controls="@(Id)-adatok" data-kfg-toggle>
+            <span aria-hidden="true" class="kfg-chart-toggle-icon">▸</span> @L.T("Adatok táblázatban")
+        </button>
+        <div id="@(Id)-adatok" class="kfg-chart-data" hidden>
+            <div class="kfg-table-wrap" tabindex="0" role="region" aria-label="@Title">
+                <table class="kfg-table">
+                    <caption class="sr-only">@Title</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col"><span class="sr-only">@L.T("Címke")</span></th>
+                            @foreach (var ds in Datasets)
+                            {
+                                <th scope="col">@ds.Label</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (var li = 0; li < Labels.Count; li++)
+                        {
+                            var idx = li;
+                            <tr>
+                                <th scope="row">@Fmt.Value(Labels[idx])</th>
+                                @foreach (var ds in Datasets)
+                                {
+                                    <td class="num">@(idx < ds.Data.Count ? Fmt.Cell(ds.Data[idx]) : "–")</td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    @if (!string.IsNullOrEmpty(Caption))
+    {
+        <p class="kfg-caption">@Caption</p>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter] public string Type { get; set; } = "line";
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<object?> Labels { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyList<ChartSet> Datasets { get; set; } = [];
+    [Parameter] public double? YMin { get; set; }
+    [Parameter] public double? YMax { get; set; }
+    [Parameter] public bool Legend { get; set; }
+    [Parameter] public string? Caption { get; set; }
+
+    private string Config() => JsonSerializer.Serialize(new
+    {
+        type = Type,
+        labels = Labels,
+        datasets = Datasets.Select(d => new { label = d.Label, data = d.Data }),
+        yMin = YMin,
+        yMax = YMax,
+        legend = Legend,
+    });
+
+    /// <summary>number_format(v, 1, ',', '') without trailing zeros.</summary>
+    private static string Short(double v) =>
+        v.ToString("0.0", CultureInfo.InvariantCulture).Replace('.', ',').TrimEnd('0').TrimEnd(',');
+
+    private string Summary() => string.Join(' ', Datasets.Select(ds =>
+    {
+        var vals = ds.Data.Select((v, i) => (V: Fmt.Num(v is string s && double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var p) ? p : v is string ? null : v), I: i))
+            .Where(x => x.V is not null).Select(x => (V: x.V!.Value, x.I)).ToList();
+        if (vals.Count == 0)
+        {
+            return L.T(":nev: nincs adat.", new { nev = ds.Label });
+        }
+
+        var min = vals.First(x => x.V == vals.Min(y => y.V));
+        var max = vals.First(x => x.V == vals.Max(y => y.V));
+        var last = vals[^1];
+        string Lab(int i) => i < Labels.Count ? Fmt.Value(Labels[i]) : "";
+        return L.T(":nev: :n érték, legkisebb :min (:minc), legnagyobb :max (:maxc), utolsó :last (:lastc).", new
+        {
+            nev = ds.Label, n = vals.Count,
+            min = Short(min.V), minc = Lab(min.I),
+            max = Short(max.V), maxc = Lab(max.I),
+            last = Short(last.V), lastc = Lab(last.I),
+        });
+    }));
+}

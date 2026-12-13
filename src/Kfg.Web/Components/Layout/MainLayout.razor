@@ -1,0 +1,98 @@
+@inherits LayoutComponentBase
+@using System.Text.Json
+@using Kfg.Core.Notify
+@inject NavigationManager Nav
+@inject NtfyNotifier Ntfy
+@inject IWebHostEnvironment Env
+
+<a class="kfg-skip-link" href="#kfg-main">@L.T("Ugrás a tartalomra")</a>
+<div class="kfg-mobile-bar">
+    <button id="kfg-nav-toggle" type="button" aria-label="@L.T("Menü nyitása/zárása")" aria-expanded="false" aria-controls="kfg-nav"><span aria-hidden="true">☰</span></button>
+    <a class="kfg-nav-brand" href="/">
+        <img src="/icons/app-icon-32.png" alt="" width="26" height="26">
+        @L.T("Késésfigyelő")
+    </a>
+</div>
+<div class="kfg-layout">
+    <nav class="kfg-nav" id="kfg-nav" aria-label="@L.T("Főmenü")">
+        <a class="kfg-nav-brand" href="/">
+            <img src="/icons/app-icon-32.png" alt="" width="28" height="28">
+            @L.T("Késésfigyelő")
+        </a>
+        <ul>
+            @foreach (var (path, icon, label) in Links)
+            {
+                var active = Current == path;
+                <li><a class="kfg-nav-link @(active ? "active" : "")" aria-current="@(active ? "page" : null)" href="@path"><span class="icon" aria-hidden="true">@icon</span> @L.T(label)</a></li>
+            }
+        </ul>
+        <div class="kfg-nav-footer">
+            <button id="kfg-push-toggle" type="button" hidden><span class="icon" aria-hidden="true">🔔</span> <span class="label">@L.T("Push-értesítés itt")</span></button>
+            @if (Ntfy.Enabled())
+            {
+                <a href="https://ntfy.sh/@Ntfy.Topic()" target="_blank" rel="noopener"><span class="icon" aria-hidden="true">🔔</span> Push (ntfy)<span class="sr-only"> @L.T("(új lapon nyílik)")</span></a>
+            }
+            <button id="kfg-theme-toggle" type="button"><span class="icon" aria-hidden="true">◐</span> <span class="label">@L.T("Sötét téma")</span></button>
+            <div class="flex gap-2 py-1">
+                <a href="/lang/hu" lang="hu" hreflang="hu" class="@(L.Locale == "hu" ? "pointer-events-none font-bold text-brand-ink" : "")" aria-current="@(L.Locale == "hu" ? "true" : null)"><span class="icon" aria-hidden="true">🇭🇺</span> Magyar</a>
+                <a href="/lang/en" lang="en" hreflang="en" class="@(L.Locale == "en" ? "pointer-events-none font-bold text-brand-ink" : "")" aria-current="@(L.Locale == "en" ? "true" : null)"><span class="icon" aria-hidden="true">🇬🇧</span> English</a>
+            </div>
+        </div>
+    </nav>
+    <div class="kfg-nav-backdrop" id="kfg-nav-backdrop"></div>
+
+    <main class="kfg-main" id="kfg-main" tabindex="-1">
+        @Body
+    </main>
+</div>
+
+<button class="kfg-ai-fab" aria-label="@L.T("AI asszisztens")" title="@L.T("AI asszisztens - kérdezz a késésekről!")" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="kfg-ai-dialog"><span aria-hidden="true">🤖</span></button>
+<div class="kfg-ai-dialog" id="kfg-ai-dialog" role="dialog" aria-modal="true" aria-labelledby="kfg-ai-title" hidden>
+    <div class="kfg-ai-header">
+        <h2 id="kfg-ai-title" class="kfg-ai-title">@L.T("Késésfigyelő AI asszisztens")</h2>
+        <button id="kfg-ai-close" type="button" aria-label="@L.T("Bezárás")"><span aria-hidden="true">✕</span></button>
+    </div>
+    <div class="kfg-ai-messages" id="kfg-ai-messages" role="log" aria-live="polite" aria-relevant="additions"></div>
+    <button class="kfg-ai-quick" type="button">@L.T("Melyik vonal a legpontosabb ma?")</button>
+    <form class="kfg-ai-form" id="kfg-ai-form">
+        <label for="kfg-ai-input" class="sr-only">@L.T("Kérdés az AI asszisztensnek")</label>
+        <input id="kfg-ai-input" type="text" placeholder="@L.T("Kérdezz a késésekről…")" autocomplete="off" maxlength="1000">
+        <button type="submit">@L.T("Küldés")</button>
+    </form>
+</div>
+
+<script>window.KFG_I18N = @((MarkupString)I18nJson());</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+<script src="/js/kfg-theme.js?v=@Version("js/kfg-theme.js")"></script>
+<script src="/js/kfg-app.js?v=@Version("js/kfg-app.js")"></script>
+<script src="/js/kfg-push.js?v=@Version("js/kfg-push.js")"></script>
+<script src="/js/kfg-charts.js?v=@Version("js/kfg-charts.js")"></script>
+<SectionOutlet SectionName="scripts" />
+
+@code {
+    private static readonly (string Path, string Icon, string Label)[] Links =
+    [
+        ("/", "📊", "Áttekintő"), ("/route", "🚌", "Vonal részletesen"), ("/map", "🗺️", "Térkép"),
+        ("/compare", "⚖️", "Összehasonlítás"), ("/calendar", "📅", "Naptár"), ("/analysis", "📈", "Elemzés"),
+        ("/data-quality", "💓", "Adatminőség"), ("/three-days", "🗓️", "3 nap egyben"), ("/features", "📋", "Funkciók"),
+    ];
+
+    private string Current => "/" + Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0];
+
+    private string Version(string path) =>
+        Env.WebRootFileProvider.GetFileInfo(path).LastModified.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
+
+    // JSON with HTML-safe escaping, like Js::from()
+    private string I18nJson() => JsonSerializer.Serialize(new
+    {
+        locale = L.Locale,
+        aiGreeting = L.T("Szia! A budapesti közlekedés késéseiről kérdezhetsz – pl. „melyik vonal a legpontosabb ma?\" vagy „mikor volt a legnagyobb késés?\". A válaszok a gyűjtött valós idejű adatokon alapulnak."),
+        aiNoReply = L.T("Nem érkezett válasz."),
+        aiNetworkError = L.T("Hálózati hiba. Próbáld újra!"),
+        aiThinking = L.T("Válasz készül…"),
+        pushOn = L.T("Push bekapcsolva ✓"),
+        pushOff = L.T("Push-értesítés itt"),
+        pushFail = L.T("A push-feliratkozás nem sikerült"),
+        uptime = new { days = L.T("nap"), hours = L.T("óra"), minutes = L.T("perc"), seconds = L.T("mp"), millis = L.T("ezredmp") },
+    });
+}

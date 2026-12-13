@@ -1,0 +1,99 @@
+@page "/route"
+@inject ReportQueries Q
+
+<PageTitle>@L.T("Késésfigyelő – Vonal részletesen")</PageTitle>
+
+<h1 style="margin-top:0">@L.T("Vonal részletesen")</h1>
+
+<form class="kfg-filter" method="get" action="/route">
+    <label for="vonal">@L.T("Vonal")</label>
+    <select id="vonal" name="vonal">
+        @foreach (var (shortName, rid) in lov)
+        {
+            <option value="@rid" selected="@(rid == routeId)">@shortName</option>
+        }
+    </select>
+    @* 3.2.2: choosing alone does not load a new page *@
+    <button type="submit">@L.T("Betöltés")</button>
+</form>
+
+<KfgChart Id="ora-chart" Type="line" Title="@L.T("Indulási késés az óra folyamán (perc, medián - ma)")"
+          Labels="@oraChart.Select(r => r["ora"]).ToList()"
+          Datasets="@([new ChartSet(L.T("Medián késés (perc)"), oraChart.Select(r => r["keses_perc"]).ToList())])"
+          YMin="0" />
+
+<KfgChart Id="nap-chart" Type="line" Title="@L.T("Medián késés napok szerint (az összegyűjtött napok)")"
+          Labels="@napChart.Select(r => r["nap"]).ToList()"
+          Datasets="@([new ChartSet(L.T("Medián késés (perc)"), napChart.Select(r => r["keses_perc"]).ToList())])"
+          YMin="0"
+          Caption="@L.T("Ez a görbe a kiválasztott vonal összegyűjtött napjait mutatja – így válaszolja meg az app a „hogyan változik a pontosság a napok között\" kérdést. Ahogy telik a 3 nap (és tovább), a pontok egyre jobban kirajzolják a vonal trendjét.")" />
+
+<KfgChart Id="tegnap-chart" Type="line" Legend="true" Title="@L.T("Óránkénti medián késés - ma vs tegnap (perc)")"
+          Labels="@mtLabels"
+          Datasets="@([new ChartSet(L.T("Ma"), maData), new ChartSet(L.T("Tegnap"), tegnapData)])"
+          YMin="0"
+          Caption="@L.T("Két sorozat: a mai és a tegnapi nap óránkénti medián késése – az eltérésből látszik, hogy egy rossz nap vagy egy rossz óra okozza a kést. Tegnapra csak a gyűjtés elindulása után van adat.")" />
+
+<KfgTable Title="@L.T("Hol késnek a járatok? (ma, megállónként)")"
+          Headers="@([L.T("Megálló"), L.T("Megfigyelések"), L.T("Átlagos késés (perc)"), L.T("Medián késés (perc)"), L.T(">5 perc (%)")])"
+          Rows="@megallok.Select(m => (IReadOnlyList<object?>)[m["megallo"], m["megfigyelesek"], m["atlag_kes_perc"], m["median_kes_perc"], m["pct_gt5"]])"
+          NumericCols="@([1, 2, 3, 4])"
+          Caption="@L.T("A lista azokat a megállókat sorolja, ahol a járatok átlagosan a legtöbbet késtek ma - a késés halmozódása jelzi, hol keletkezik a probléma a vonal mentén.")" />
+
+<KfgTable Title="@L.T("Járműkövetés szabályossága (15 perces ablakok)")"
+          Headers="@([L.T("Időablak"), L.T("Átlagos követés (perc)"), L.T("CV (szabálytalanság)"), L.T("Plusz várakozás (mp)"), L.T("Megfigyelések")])"
+          Rows="@headway.Select(h => (IReadOnlyList<object?>)[h["ablak"], h["atlag_kovetes_perc"], h["cv"], h["plusz_varakozas_s"], h["megfigyelesek"]])"
+          NumericCols="@([1, 2, 3, 4])"
+          Caption="@L.T("A táblázat a kiválasztott vonalon mért járműkövetést mutatja - a CV minél magasabb, annál jobban összetorlódnak a járművek, és a „plusz várakozás\" az utast ezen felül érő többletmásodperc (sűrű vonalakon ez a fontosabb szám, mint a menetrendi késés).")" />
+
+<KfgTable Title="@L.T("Követési előrejelzés (a következő 2×15 perc)")"
+          Headers="@([L.T("Várható időablak"), L.T("Irány"), L.T("Várható CV"), L.T("Várható plusz várakozás (mp)"), L.T("A trend alapjául szolgáló ablakok")])"
+          Rows="@headwayPred.Select(p => (IReadOnlyList<object?>)[p["ablak"], p["direction_id"], p["vart_cv"], p["vart_plusz_varakozas_s"], p["slots_used"]])"
+          NumericCols="@([1, 2, 3, 4])"
+          Caption="@L.T("Az utolsó 2 óra követési szabálytalanságának (CV) trendjéből extrapoláljuk a következő két negyedórát - a „várható CV\" a felszállási torlodás mértékét jelzi előre. Minél több ablak áll rendelkezésre, annál biztosabb a trend.")" />
+
+<KfgTable Title="@L.T("Megállónkénti késés-előrejelzés a következő órára")"
+          Headers="@([L.T("Megálló"), L.T("Óra"), L.T("Várható késés (perc)"), L.T("Intervallum alsó (perc)"), L.T("Intervallum felső (perc)"), L.T("Megfigyelések")])"
+          Rows="@stopPred.Select(p => (IReadOnlyList<object?>)[p["megallo"], p["pred_ora"], p["vart_keses_perc"], p["also_perc"], p["felso_perc"], p["megfigyelesek"]])"
+          NumericCols="@([1, 2, 3, 4, 5])"
+          Caption="@L.T("Az utolsó két óra megállónkénti késéséből becsüljük a következő órát; az intervallum szélessége a FUTÁR-becslés eddigi hibájából adódik (minél pontosabb volt a becslés, annál szűkebb a sáv).")" />
+
+@code {
+    [SupplyParameterFromQuery(Name = "vonal")]
+    public string? Vonal { get; set; }
+
+    private List<(string Short, string RouteId)> lov = [];
+    private string? routeId;
+    private List<Row> oraChart = [];
+    private List<Row> napChart = [];
+    private List<object?> mtLabels = [];
+    private List<object?> maData = [];
+    private List<object?> tegnapData = [];
+    private List<Row> megallok = [];
+    private List<Row> headway = [];
+    private List<Row> headwayPred = [];
+    private List<Row> stopPred = [];
+
+    protected override void OnInitialized()
+    {
+        lov = Q.RouteLov();
+        routeId = !string.IsNullOrEmpty(Vonal) ? Vonal
+            : Q.ChosenRouteId("4-6") is { Length: > 0 } r46 ? r46
+            : lov.Count > 0 ? lov[0].RouteId : null;
+        if (routeId is null)
+        {
+            return;
+        }
+
+        var ma = Q.Today;
+        var today = Q.RouteHourlyToday(routeId, ma);
+        var yesterday = Q.RouteHourlyToday(routeId, ma.AddDays(-1));
+        (mtLabels, maData, tegnapData) = ReportQueries.AlignHours(today, yesterday);
+        oraChart = today;
+        napChart = Q.RouteDaily(routeId);
+        megallok = Q.RouteStopDay(routeId);
+        headway = Q.RouteHeadway(routeId);
+        headwayPred = Q.RouteHeadwayPrediction(routeId);
+        stopPred = Q.RouteStopPrediction(routeId);
+    }
+}

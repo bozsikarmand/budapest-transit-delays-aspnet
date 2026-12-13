@@ -1,0 +1,113 @@
+@page "/analysis"
+@inject ReportQueries Q
+
+<PageTitle>@L.T("Késésfigyelő – Elemzés")</PageTitle>
+
+<h1 style="margin-top:0">@L.T("Elemzés")</h1>
+
+<div class="kfg-region">
+    <h2>@L.T("Mit és hogyan mérünk?")</h2>
+    <div class="kfg-region-body">
+        <p style="margin:0">@((MarkupString)L.T("A megbízhatóságot nem egyszerűen „hány perc a késés\"-sel mérjük, hanem <strong>medián + 90. percentilis indulási késéssel</strong> és az <strong>5 percnél nagyobb késések arányával</strong> – így egy-egy elakadt jármű nem torzítja el az egész vonal képét. Sűrű vonalon (4-6) a menetrendi késés helyett a <strong>járművek követési szabálytalansága</strong> számít, mert az utas úgyis felszáll az elsőre – a plusz várakozás a követés szórásából adódik. A teljes definíció a METHODOLOGY.hu.md-ben olvasható."))</p>
+    </div>
+</div>
+
+<KfgTable Title="@L.T("A 3 legmegbízhatóbb és a 3 legkevésbé megbízható vonal ma")"
+          Headers="@([L.T("Csoport"), L.T("Vonal"), L.T("Pontszám"), L.T("Medián késés (perc)"), L.T("Megfigyelés (db)")])"
+          Rows="@top3.Select(r => (IReadOnlyList<object?>)[r["csoport"], r["vonal"], r["pontszam"], r["median_perc"], r["megfigyeles"]])"
+          NumericCols="@([2, 3, 4])"
+          Caption="@L.T("A központi kérdésre közvetlen válasz: a mai nap legjobb három és legrosszabb három vonala a megbízhatósági pontszám szerint, a pontszám mögötti megfigyelésszámmal együtt.")" />
+
+<p class="kfg-caption-header">@((MarkupString)L.T("<strong>Saját kérdés – mennyire pontos a FUTÁR késésbecslése?</strong> A feed minden percben <em>becsüli</em>, mikor indul a jármű. Összepárosítottuk a becsült indulást a tényleges megálló-érkezéssel (ugyanazon a járművön, csak az érkezés előtt legalább 5 perccel készült becsléssel). Eredmény: a becslés medián hibája vonalanként <strong>1 percen belül</strong> van."))</p>
+
+<KfgTable Title="@L.T("Vonalak rangsora ma (reliability pontszám)")"
+          Headers="@([L.T("Vonal"), L.T("Pontszám"), L.T("Megfigyelések (db)"), L.T("Medián késés (perc)"), L.T(">5 perc (%)")])"
+          Rows="@rangsor.Select(r => (IReadOnlyList<object?>)[r["vonal"], r["pontszam"], r["megfigyelesek"], r["median_perc"], r["pct_gt5"]])"
+          NumericCols="@([1, 2, 3, 4])" Export="ranking" />
+
+<KfgChart Id="napi-chart" Type="line" Legend="true" Title="@L.T("Medián indulási késés az órákban - 4-6 villamos vs. 4-es betétjárat (perc)")"
+          Labels="@chartHours"
+          Datasets="@([new ChartSet(L.T("4-6 villamos"), chart46), new ChartSet(L.T("4-es betétjárat"), chart4)])"
+          YMin="0" />
+
+<KfgTable Title="@L.T("Előrejelzés a következő órára (várható pontszám)")"
+          Headers="@([L.T("Vonal"), L.T("Várt pontszám"), L.T("Előzmény (nap)")])"
+          Rows="@elorejelzes.Select(r => (IReadOnlyList<object?>)[r["vonal"], r["vart_pontszam"], r["elozmeny_napok"]])"
+          NumericCols="@([1, 2])" Export="predictions"
+          Caption="@L.T("A táblázat a következő órára várható megbízhatósági pontszámot mutatja vonalanként - az előrejelzés az adott óra korábbi napokbeli átlagán alapul (az előzmény-napok száma mindig látható). Ahogy gyűlik a többnapos adat, az előrejelzés egyre pontosabb lesz, és a rendszer a későbbiekben a visszamérést is tárolja.")" />
+
+<KfgTable Title="@L.T("Csapadék hatása a pontosságra (órai összevetés)")"
+          Headers="@([L.T("Csapadék"), L.T("Átlagos >5 perc (%)"), L.T("Óra-megfigyelések")])"
+          Rows="@idojaras.Select(r => (IReadOnlyList<object?>)[r["csapadek"], r["atlag_gt5_pct"], r["ora_megfigyelesek"]])"
+          NumericCols="@([1, 2])" Export="weather"
+          Caption="@L.T("A táblázat azt vizsgálja, hogy a csapadékos órákban átlagosan többet késnek-e a járatok - az open-meteo ingyenes időjárás-adatával párosítva. Figyelem: az eredmény korreláció, nem ok-okozat, és a minta mérete (az óra-megfigyelések száma) minden sorban látszik.")" />
+
+<KfgTable Title="@L.T("BKK zavarok és a késés kapcsolata (órai összevetés)")"
+          Headers="@([L.T("Óra típusa"), L.T("Átlagos >5 perc (%)"), L.T("Óra-megfigyelések")])"
+          Rows="@zavarok.Select(r => (IReadOnlyList<object?>)[r["allapot"], r["atlag_gt5_pct"], r["ora_megfigyelesek"]])"
+          NumericCols="@([1, 2])" Export="disruptions"
+          Caption="@L.T("A BKK zavar-feedjei alapján azon órákat, amikor a kiválasztott vonalainkat érintő forgalmi zavart jelzett a rendszer, összevetettük a zavar nélküli órákkal - hogy látszik, mennyit ront a pontosságon egy bejelentett zavar.")" />
+
+<KfgTable Title="@L.T("Zavarok ok-elemzése: melyik zavarnál romlott el a pontosság?")"
+          Headers="@([L.T("Nap"), L.T("Óra"), L.T("Vonal"), L.T("Zavar"), L.T("Zavaros óra >5 perc (%)"), L.T("Az óra átlaga (%)"), L.T("Eltérés (pont)")])"
+          Rows="@zavarOk.Select(r => (IReadOnlyList<object?>)[r["nap"], r["ora"], r["vonal"], Limit(r["zavar"] as string, 60), r["zavaros_ora_pct"], r["atlag_pct"], r["elteres_pct"]])"
+          NumericCols="@([1, 4, 5, 6])" Export="disruption-impact"
+          Caption="@L.T("A táblázat visszaméri a konkrét zavarokat: a zavart tartalmazó óra >5 perces késésarányát összevetjük ugyanannak az órának az eddigi napokbeli átlagával. A pozitív eltérés azt mutatja, hogy az adott zavar valóban romlást okozott (nem puszta egybeesés).")" />
+
+<KfgChart Id="headway-chart" Type="line" Legend="true" Title="@L.T("4-6 villamos - követési szabálytalanság (CV)")"
+          Labels="@headwayCv.Select(r => r["slot"]).ToList()"
+          Datasets="@([new ChartSet(L.T("Követés szabálytalansága (CV)"), headwayCv.Select(r => r["cv"]).ToList())])"
+          YMin="0"
+          Caption="@L.T("A CV (szórás/átlag) minél magasabb, annál szabálytalanabb a járműkövetés - sűrű vonalon ez okozza az utas plusz várakozását (a vonal-oldalon a 15 perces bontás is látható).")" />
+
+<KfgTable Title="@L.T("Tervezett vs. megfigyelt járatok (ma, óránként)")"
+          Headers="@([L.T("Vonal"), L.T("Óra"), L.T("Tervezett"), L.T("Megfigyelt"), L.T("Hiányzik")])"
+          Rows="@hianyzo.Select(r => (IReadOnlyList<object?>)[r["vonal"], r["ora"], r["tervezett"], r["megfigyelt"], r["hianyzik"]])"
+          NumericCols="@([1, 2, 3, 4])" Export="missing" />
+
+<KfgChart Id="napok-chart" Type="line" Legend="true" Title="@L.T("Napi megbízhatósági pontszám vonalanként (az elmúlt napok)")"
+          Labels="@napok.Select(r => r["vonal"]).ToList()"
+          Datasets="@([new ChartSet(L.T("Pontszám"), napok.Select(r => r["pontszam"]).ToList())])"
+          YMin="0" YMax="100"
+          Caption="@L.T("A grafikon az elmúlt napok napi pontszámait veti össze vonalanként - ahogy telnek a napok, a „(előző nap)\" jelölésű pontokkal követhető, hogy romlik-e vagy javul-e egy vonal megbízhatósága.")" />
+
+<KfgTable Title="@L.T("Becslési hiba (|becsült - tényleges| indulás) óránként")"
+          Headers="@([L.T("Vonal"), L.T("Óra"), L.T("Medián hiba (mp)"), L.T("1 percen belül (%)"), L.T("Megfigyelések")])"
+          Rows="@forecast.Select(r => (IReadOnlyList<object?>)[r["vonal"], r["ora"], r["med_hiba_s"], r["egy_percen_belul_pct"], r["megfigyelesek"]])"
+          NumericCols="@([1, 2, 3, 4])" Export="forecast-accuracy" />
+
+@code {
+    private List<Row> top3 = [];
+    private List<Row> rangsor = [];
+    private List<object?> chartHours = [];
+    private List<object?> chart46 = [];
+    private List<object?> chart4 = [];
+    private List<Row> elorejelzes = [];
+    private List<Row> idojaras = [];
+    private List<Row> zavarok = [];
+    private List<Row> zavarOk = [];
+    private List<Row> headwayCv = [];
+    private List<Row> hianyzo = [];
+    private List<Row> napok = [];
+    private List<Row> forecast = [];
+
+    protected override void OnInitialized()
+    {
+        // 4-6 vs 4: aligned on the union of hours (null for gaps)
+        (chartHours, chart46, chart4) = ReportQueries.AlignHours(
+            Q.RouteHourlyMedianByShortName("4-6"), Q.RouteHourlyMedianByShortName("4"));
+        top3 = Q.Top3Bottom3();
+        rangsor = Q.RankingToday();
+        elorejelzes = Q.Predictions();
+        idojaras = Q.WeatherImpact();
+        zavarok = Q.AlertCorrelation();
+        zavarOk = Q.AlertImpactList();
+        headwayCv = Q.HeadwayCvToday("4-6");
+        hianyzo = Q.MissingToday();
+        napok = Q.RouteScoresByDay(2);
+        forecast = Q.ForecastToday();
+    }
+
+    /// <summary>Str::limit($s, n): first n characters plus "...".</summary>
+    private static string? Limit(string? s, int n) => s is null || s.Length <= n ? s : s[..n].TrimEnd() + "...";
+}

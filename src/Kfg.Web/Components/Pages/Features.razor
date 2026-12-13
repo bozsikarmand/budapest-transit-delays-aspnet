@@ -1,0 +1,62 @@
+@page "/features"
+
+<PageTitle>@L.T("Késésfigyelő – Funkciók és készültség")</PageTitle>
+
+<h1 style="margin-top:0">@L.T("Funkciók és készültség")</h1>
+
+<div class="kfg-region">
+    <div class="kfg-region-body">
+        <p style="margin:0">@L.T("Ez az oldal összegzi, mit tud a rendszer: az alapfunkciókat és az extrákat a készültségi fokukkal. A lista a repó README-jével és a docs/roadmap.hu.md fájllal együtt értendő – ami „tervben\" áll, ott az ntfy-s vagy más megoldás már most is működik.")</p>
+    </div>
+</div>
+
+<KfgTable Title="@L.T("Alapfunkciók")"
+          Headers="@([L.T("Funkció"), L.T("Státusz"), L.T("Megjegyzés")])"
+          Rows="@Tr(Core)"
+          Caption="@L.T("Az alapfunkciók mindegyike elkészült és élő adatokkal működik - az állítások mögött a repóban (README, METHODOLOGY) és az Adatminőség oldalon megnézhető a bizonyíték.")" />
+
+<KfgTable Title="@L.T("Extrák és bővítések készültséggel")"
+          Headers="@([L.T("Extra"), L.T("Készültség"), L.T("Megjegyzés")])"
+          Rows="@Tr(Extras)"
+          Caption="@L.T("A docs/roadmap.hu.md lista teljesítve: minden tervben szereplő elem elkészült; az ntfy-s csatorna továbbra is működik tartaléknak.")" />
+
+@code {
+    private static readonly string[][] Core =
+    [
+        ["GTFS-RT gyűjtő (TripUpdates, VehiclePositions, Alerts)", "✓ kész", "percenként, öngyógyító watchdog-gal"],
+        ["GTFS zip napi frissítés", "✓ kész", "statikus menetrend, 03:40-kor"],
+        ["Adatminőség-nézet", "✓ kész", "óránkénti sikeresség, lyukak, folyamatosság-bizonyíték"],
+        ["Megbízhatósági mutatók", "✓ kész", "medián + P90 + >5 perc arány + pontszám"],
+        ["Elemzések", "✓ kész", "Top3/Bottom3, órai alakulás, megállóhalmozódás, headway-CV, hiányzó járatok"],
+        ["Saját kérdés (FUTÁR-becslés pontossága)", "✓ kész", "becsült vs. tényleges indulás párosítva"],
+        ["Laikusbarát felület", "✓ kész", "minden grafikonhoz egy mondat, mit mutat"],
+        ["3 nap megszakítás nélküli futás", "✓ kész", "az Adatminőség oldalon ezredmp-pontosan bizonyítva"],
+        ["Újrafuttathatóság", "✓ kész", "nyers/feldolgozott szétválasztás, tesztek a kulcslogikára"],
+    ];
+
+    private static readonly string[][] Extras =
+    [
+        ["Élő térkép (járművek + megállókésés)", "✓ kész (100%)", "Leaflet, elmúlt 3 perc"],
+        ["AI-asszisztens", "✓ kész (100%)", "Groq (openai/gpt-oss-120b), 4 adateszközzel"],
+        ["Vonal-összehasonlító oldal", "✓ kész (100%)", "A vs B: grafikon + mutatók + headway"],
+        ["Napi automatikus összefoglaló", "✓ kész (100%)", "reggeli digest + push"],
+        ["Világos/sötét téma", "✓ kész (100%)", "localStorage-alapú, felvillanás nélkül"],
+        ["Riasztások push-sal", "✓ kész (100%)", "ntfy.sh, +20 pontos eltérésnél"],
+        ["Folyamatossági bizonyíték", "✓ kész (100%)", "ezredmásodperc-pontos számláló"],
+        ["Külső API-k egészségügyi kijelzője", "✓ kész (100%)", "Groq, ntfy, open-meteo, 15 percenként"],
+        ["Időjárás/zavar-korreláció", "✓ kész (100%)", "open-meteo + BKK Alerts összevetés"],
+        ["Zavarok ok-elemzése", "✓ kész (100%)", "zavaros óra vs. az óra átlaga, visszamérve"],
+        ["Headway-előrejelzés", "✓ kész (100%)", "CV-trend-extrapoláció a következő 2×15 percre"],
+        ["Megállószintű előrejelzés", "✓ kész (100%)", "várható késés + intervallum a FUTÁR-hibából"],
+        ["Pontszám-előrejelzés", "✓ kész (100%)", "következő óra, előzmény-napok láthatóan"],
+        ["PWA (telepíthető)", "✓ kész (100%)", "manifest + ikonok"],
+        ["Naptár-nézet", "✓ kész (100%)", "vonal × nap mátrix, hálózati átlaggal + hétvége-jelöléssel"],
+        ["CSV-export", "✓ kész (100%)", "minden táblázathoz"],
+        ["Natív Web Push (VAPID)", "✓ kész (100%)", "saját service worker, kfg:push-keys; az ntfy megmaradt másodlagos csatornának"],
+        ["E-mail-értesítés", "✓ kész (100%)", "a napi digestből, DIGEST_MAIL_TO beállítással"],
+        ["Queue-feldolgozás", "✓ kész (100%)", "kfg:parse --queue + queue:worker (skálázás 50+ vonalhoz)"],
+    ];
+
+    private IEnumerable<IReadOnlyList<object?>> Tr(string[][] rows) =>
+        rows.Select(r => (IReadOnlyList<object?>)r.Select(c => (object?)L.T(c)).ToList());
+}

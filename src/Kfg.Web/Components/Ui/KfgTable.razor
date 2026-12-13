@@ -1,0 +1,60 @@
+@* Table region: Title, Headers, Rows, optional NumericCols, Export (CSV report name), Caption. *@
+<div class="kfg-region">
+    <h2>@Title</h2>
+    <div class="kfg-region-body">
+        <div class="kfg-table-wrap" tabindex="0" role="region" aria-label="@Title">
+            <table class="kfg-table">
+                <thead>
+                    <tr>
+                        @foreach (var h in Headers)
+                        {
+                            <th scope="col">@h</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Rows.Any())
+                    {
+                        <tr><td colspan="@Headers.Count" class="kfg-muted">@L.T("Még nincs adat – a gyűjtő indulása után itt jelennek meg az eredmények.")</td></tr>
+                    }
+                    @foreach (var row in Rows)
+                    {
+                        <tr>
+                            @for (var i = 0; i < row.Count; i++)
+                            {
+                                var cell = row[i];
+                                var cls = NumericCols.Contains(i) ? "num" : "";
+                                var badge = i < Headers.Count && Headers[i] == L.T("Vonal") && cell is not null && Fmt.Value(cell).Length > 0;
+                                if (i == 0)
+                                {
+                                    <th scope="row" class="@cls">@if (badge) { <span class="kfg-line-badge">@Fmt.Value(cell)</span> } else { @Fmt.Cell(cell) }</th>
+                                }
+                                else
+                                {
+                                    <td class="@cls">@if (badge) { <span class="kfg-line-badge">@Fmt.Value(cell)</span> } else { @Fmt.Cell(cell) }</td>
+                                }
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (!string.IsNullOrEmpty(Export))
+        {
+            <a class="kfg-export" href="/export/@(Export).csv"><span aria-hidden="true">⬇</span> @L.T("CSV-export")<span class="sr-only">: @Title</span></a>
+        }
+    </div>
+    @if (!string.IsNullOrEmpty(Caption))
+    {
+        <p class="kfg-caption">@Caption</p>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<string> Headers { get; set; } = [];
+    [Parameter, EditorRequired] public IEnumerable<IReadOnlyList<object?>> Rows { get; set; } = [];
+    [Parameter] public IReadOnlyCollection<int> NumericCols { get; set; } = [];
+    [Parameter] public string? Export { get; set; }
+    [Parameter] public string? Caption { get; set; }
+}
