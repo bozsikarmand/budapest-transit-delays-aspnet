@@ -81,6 +81,17 @@ dotnet run --project src/Kfg.Worker -- fetch-static
 
 Set `KFG_GYUJTES_ENABLED=false` to run the worker without the schedule.
 
+### Docker (collects on its own)
+
+```bash
+echo "BKK_API_KEY=..." > .env            # git-ignored; GROQ_API_KEY and NTFY_TOPIC are optional
+docker compose --profile app up -d --build
+```
+
+This starts PostgreSQL, the worker (scheduler) and the web UI on http://127.0.0.1:8090.
+All three containers use `restart: unless-stopped`, so collection resumes after a reboot
+when the Docker service starts at boot.
+
 ### CSS
 
 ```bash

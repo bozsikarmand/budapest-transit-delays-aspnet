@@ -1,8 +1,11 @@
-# Local development: PostgreSQL only (the apps run with `dotnet run`).
+# Local development: `docker compose up -d db`, then run the apps with `dotnet run`.
+# Full stack (collects on its own, restarts with Docker): `docker compose --profile app up -d --build`.
+# Secrets come from .env next to this file (git-ignored), e.g. BKK_API_KEY=...
 services:
   db:
     image: postgres:17-alpine
     container_name: kfg-aspnet-db
+    restart: unless-stopped
     environment:
       POSTGRES_DB: kfg
       POSTGRES_USER: kfg
@@ -15,6 +18,34 @@ services:
       test: ["CMD-SHELL", "pg_isready -U kfg -d kfg"]
       interval: 5s
       retries: 10
+
+  worker:
+    profiles: [app]
+    build: { context: ., target: worker }
+    image: kfg-aspnet-worker
+    container_name: kfg-aspnet-worker
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment: &app-env
+      ConnectionStrings__Kfg: Host=db;Port=5432;Database=kfg;Username=kfg;Password=kfg
+      BKK_API_KEY: ${BKK_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      NTFY_TOPIC: ${NTFY_TOPIC:-}
+      APP_LOCALE: ${APP_LOCALE:-hu}
+      KFG_GYUJTES_ENABLED: ${KFG_GYUJTES_ENABLED:-true}
+
+  web:
+    profiles: [app]
+    build: { context: ., target: web }
+    image: kfg-aspnet-web
+    container_name: kfg-aspnet-web
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment: *app-env
+    ports:
+      - "127.0.0.1:8090:8080"
 
 volumes:
   kfg-aspnet-pg:

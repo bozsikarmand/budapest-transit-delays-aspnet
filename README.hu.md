@@ -81,6 +81,17 @@ dotnet run --project src/Kfg.Worker -- fetch-static
 
 `KFG_GYUJTES_ENABLED=false` esetén a worker ütemezés nélkül fut.
 
+### Docker (önállóan gyűjt)
+
+```bash
+echo "BKK_API_KEY=..." > .env            # git-ignored; GROQ_API_KEY és NTFY_TOPIC opcionális
+docker compose --profile app up -d --build
+```
+
+Elindul a PostgreSQL, a worker (ütemező) és a webes felület a http://127.0.0.1:8090 címen.
+Mindhárom konténer `restart: unless-stopped`, így újraindítás után a gyűjtés folytatódik,
+ha a Docker szolgáltatás bootkor indul.
+
 ### CSS
 
 ```bash
