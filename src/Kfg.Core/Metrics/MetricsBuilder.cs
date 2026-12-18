@@ -126,6 +126,10 @@ public sealed class MetricsBuilder(
         return BudapestClock.LocalDate(min) != nap ? 0 : BudapestClock.LocalHour(min);
     }
 
+    /// <summary>Delays outside −5 minutes to +3 hours are bad data and are dropped.</summary>
+    private const double MinDelaySeconds = -300;
+    private const double MaxDelaySeconds = 3 * 3600;
+
     public sealed record DelayObservation(string RouteId, int Ora, double KesesMp, string TripId, string? StopId);
 
     /// <summary>
@@ -148,7 +152,7 @@ public sealed class MetricsBuilder(
             return result;
         }
 
-        var midnightCache = new Dictionary<string, long?>(StringComparer.Ordinal);
+        var dayStartCache = new Dictionary<string, long?>(StringComparer.Ordinal);
         var rows = conn.Query<(string TripId, string RouteId, string? StopId, string? TripStartDate, long DepartureTime,
             long? SchedDepartureTime, int? DepartureSecs, DateTimeOffset ObservedAt)>(
             """
@@ -172,21 +176,27 @@ public sealed class MetricsBuilder(
             var menetrendi = r.SchedDepartureTime;
             if (menetrendi is null && r.DepartureSecs is not null && r.TripStartDate is not null)
             {
-                if (!midnightCache.TryGetValue(r.TripStartDate, out var midnight))
+                if (!dayStartCache.TryGetValue(r.TripStartDate, out var dayStartEpoch))
                 {
-                    midnight = DateOnly.TryParseExact(r.TripStartDate, "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
-                        ? BudapestClock.MidnightUtc(d).ToUnixTimeSeconds()
+                    dayStartEpoch = DateOnly.TryParseExact(r.TripStartDate, "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
+                        ? BudapestClock.ServiceDayStartUtc(d).ToUnixTimeSeconds()
                         : null;
-                    midnightCache[r.TripStartDate] = midnight;
+                    dayStartCache[r.TripStartDate] = dayStartEpoch;
                 }
 
-                if (midnight is not null)
+                if (dayStartEpoch is not null)
                 {
-                    menetrendi = midnight + r.DepartureSecs.Value;
+                    menetrendi = dayStartEpoch + r.DepartureSecs.Value;
                 }
             }
 
             if (menetrendi is null)
+            {
+                continue;
+            }
+
+            var keses = r.DepartureTime - (double)menetrendi.Value;
+            if (keses is < MinDelaySeconds or > MaxDelaySeconds)
             {
                 continue;
             }
@@ -197,7 +207,7 @@ public sealed class MetricsBuilder(
                 continue;
             }
 
-            result.Add(new DelayObservation(r.RouteId, ora, r.DepartureTime - (double)menetrendi.Value, r.TripId, r.StopId));
+            result.Add(new DelayObservation(r.RouteId, ora, keses, r.TripId, r.StopId));
         }
 
         return result;

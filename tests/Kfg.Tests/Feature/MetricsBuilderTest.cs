@@ -49,6 +49,45 @@ public class MetricsBuilderTest : DbTestBase
     private int MostaniOra => BudapestClock.LocalHour(Now);
 
     [Fact]
+    public void Delays_outside_the_window_are_dropped()
+    {
+        // delays from -5 minutes to +3 hours are accepted; anything else is bad data
+        var est = feedTs + 300; // the parser keeps only estimates close to the feed time
+        int[] delays = [-300, 10800, -301, 10801, 73750];
+        var stus = delays.Select((d, i) => Pb.StopTimeUpdate(i + 1, "STOP" + (i + 1), null, est, est - d)).ToList();
+        InsertRaw(FeedTypes.TripUpdates, feedTs, Pb.Feed(feedTs,
+            Pb.TripUpdate("e", new PbTrip("T1", null, 0, Ymd(feedTs)), stus, feedTs, "VEH")));
+        Parse();
+
+        var obs = Metrics.DepDelayObservations(Nap);
+
+        Assert.Equal([-300.0, 10800.0], obs.Select(o => o.KesesMp).Order());
+    }
+
+    /// <summary>The service day starts at noon minus 12 hours, which is not midnight on clock-change days.</summary>
+    [Theory]
+    [InlineData("20261201", "2026-12-01T07:00:00Z")]
+    [InlineData("20261025", "2026-10-25T07:00:00Z")]
+    [InlineData("20270328", "2027-03-28T06:00:00Z")]
+    public void Static_departure_on_clock_change_days(string startDate, string utc)
+    {
+        var observed = DateTimeOffset.Parse(utc, CultureInfo.InvariantCulture); // 08:00 in Budapest
+        var sched = observed.ToUnixTimeSeconds();
+        var rawId = InsertRaw(FeedTypes.TripUpdates, sched, []);
+        Exec("insert into kfg_trip_map (rt_trip_id, route_id, static_trip_id, mapped_at) values ('T1', 'R46', 'T1', @observed)", new { observed });
+        Exec(
+            "insert into kfg_rt_trip_update (raw_id, entity_id, trip_id, route_id, trip_start_date, observed_at) values (@rawId, 'e', 'T1', 'R46', @startDate, @observed)",
+            new { rawId, startDate, observed });
+        Exec(
+            "insert into kfg_rt_stop_time_update (raw_id, trip_id, stop_sequence, stop_id, departure_time, observed_at) values (@rawId, 'T1', 1, 'STOP1', @dep, @observed)",
+            new { rawId, dep = sched + 60, observed });
+
+        var obs = Metrics.DepDelayObservations(BudapestClock.LocalDate(observed));
+
+        Assert.Equal(60.0, Assert.Single(obs).KesesMp);
+    }
+
+    [Fact]
     public void Median_p90_pct_gt5()
     {
         // 10 observations: 0,10,...,90 s delay (all today)
